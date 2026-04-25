@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  HR
+  EMPLOYEE
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  role      Role     @default(EMPLOYEE)
+  createdAt DateTime @default(now())
+
+  employee  Employee?
+}
+
+model Department {
+  id        Int        @id @default(autoincrement())
+  name      String
+  employees Employee[]
+}
+
+model Employee {
+  id           Int        @id @default(autoincrement())
+  empCode      String     @unique
+  name         String
+  designation  String
+  doj          DateTime
+  salary       Float
+  status       String     @default("ACTIVE")
+
+  departmentId Int
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  userId       Int?       @unique
+  user         User?      @relation(fields: [userId], references: [id])
+
+  createdAt    DateTime   @default(now())
+}
+
+model Attendance {
+  id         Int      @id @default(autoincrement())
+  employeeId Int
+  date       DateTime
+  inTime     DateTime?
+  outTime    DateTime?
+  status     String   @default("P") // P/A (MVP)
+
+  employee   Employee @relation(fields: [employeeId], references: [id])
+
+  createdAt  DateTime @default(now())
+
+  @@unique([employeeId, date])
+}
+
+enum LeaveType {
+  CL
+  SL
+  EL
+  LOP
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Leave {
+  id         Int         @id @default(autoincrement())
+  employeeId Int
+  type       LeaveType
+  fromDate   DateTime
+  toDate     DateTime
+  reason     String?
+  status     LeaveStatus @default(PENDING)
+
+  employee   Employee    @relation(fields: [employeeId], references: [id])
+
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+}
+
+model Payroll {
+  id          Int      @id @default(autoincrement())
+  employeeId  Int
+  month       String   // "2026-01"
+
+  basic       Float
+  hra         Float
+  pf          Float
+  esi         Float
+  deductions  Float
+  netPay      Float
+
+  employee    Employee @relation(fields: [employeeId], references: [id])
+
+  createdAt   DateTime @default(now())
+
+  @@unique([employeeId, month])
+}
+
+enum DocumentType {
+  AADHAAR
+  PAN
+  OFFER_LETTER
+  OTHER
+}
+
+model EmployeeDocument {
+  id           Int          @id @default(autoincrement())
+  employeeId   Int
+  type         DocumentType @default(OTHER)
+  originalName String
+  storedName   String
+  mimeType     String
+  size         Int
+  uploadedBy   Int?         // User.id (HR/Admin who uploaded)
+  createdAt    DateTime     @default(now())
+
+  employee     Employee     @relation(fields: [employeeId], references: [id])
+}
